@@ -23,11 +23,14 @@ import "phoenix_html"
 import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/cool"
+import {getHooks} from "live_vue"
+import liveVueApp from "../vue"
 import topbar from "../vendor/topbar"
 import SequencerHook from "./hooks/sequencer_hook"
 
 const hooks = {
   ...colocatedHooks,
+  ...getHooks(liveVueApp),
   SequencerHook
 }
 

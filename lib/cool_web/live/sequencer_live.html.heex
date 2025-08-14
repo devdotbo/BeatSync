@@ -19,6 +19,27 @@
         </div>
       </div>
 
+      <div class="mb-6">
+        <.vue
+          v-component="BeatVisualizer"
+          playing={@playing}
+          current-beat={@current_beat}
+          tempo={@tempo}
+          pattern={@pattern}
+          active-notes={build_active_notes_for_beat(@current_beat, @notes_map, @tracks)}
+        />
+      </div>
+
+      <div class="mb-6 flex justify-center">
+        <.vue
+          v-component="CircularBeatIndicator"
+          playing={@playing}
+          current-beat={@current_beat}
+          tempo={@tempo}
+          active-beats={get_active_beats(@notes_map)}
+        />
+      </div>
+
       <div class="bg-black/30 backdrop-blur-lg rounded-2xl p-6 mb-6">
         <div class="flex items-center justify-between mb-6">
           <div class="flex items-center gap-4">

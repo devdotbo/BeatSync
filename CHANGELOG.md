@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- LiveVue integration for Vue.js components within Phoenix LiveView
+- Animated beat visualizer component with particle effects and waveform display
+- Circular beat indicator showing current position and active beats
+- Real-time visual feedback synchronized with music playback
+- Enhanced visual effects including glow, particles, and pulse animations
+
 ### Changed
 - Removed Phoenix framework header (logo, navigation, theme toggle)
 - Made BeatSync fullscreen with fixed positioning

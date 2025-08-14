@@ -26,7 +26,8 @@ config :cool, CoolWeb.Endpoint,
   secret_key_base: "znK1FWTwjKodKX3EY8poUWXL0gQNtbSPGge178EfcOx+Hyncw6IW++oQivGFXkJD",
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:cool, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:cool, ~w(--watch)]}
+    tailwind: {Tailwind, :install_and_run, [:cool, ~w(--watch)]},
+    vite: {NodeJS, :run, ["cd assets && npm run dev", [env: [{"NODE_ENV", "development"}]]]}
   ]
 
 # ## SSL Support
@@ -86,3 +87,9 @@ config :phoenix_live_view,
 
 # Disable swoosh api client as it is only required for production adapters.
 config :swoosh, :api_client, false
+
+# Configure LiveVue
+config :live_vue,
+  vite_host: "http://localhost:5173",
+  ssr_module: LiveVue.SSR.ViteJS,
+  ssr: false

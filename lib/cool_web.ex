@@ -87,6 +87,10 @@ defmodule CoolWeb do
       # Core UI components
       import CoolWeb.CoreComponents
 
+      # LiveVue components
+      use LiveVue
+      use LiveVue.Components, vue_root: ["./assets/vue", "./lib/cool_web"]
+
       # Common modules used in templates
       alias Phoenix.LiveView.JS
       alias CoolWeb.Layouts

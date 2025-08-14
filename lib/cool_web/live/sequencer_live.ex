@@ -293,6 +293,23 @@ defmodule CoolWeb.SequencerLive do
     end)
   end
 
+  def build_active_notes_for_beat(beat, notes_map, tracks) do
+    Enum.reduce(tracks, %{}, fn track, acc ->
+      key = {track.id, beat}
+      note = Map.get(notes_map, key)
+      active = note && note.active
+      Map.put(acc, "#{beat}-#{track.instrument}", active)
+    end)
+  end
+
+  def get_active_beats(notes_map) do
+    notes_map
+    |> Enum.filter(fn {_key, note} -> note && note.active end)
+    |> Enum.map(fn {{_track_id, beat}, _note} -> beat end)
+    |> Enum.uniq()
+    |> MapSet.new()
+  end
+
   defp generate_beat_pattern(tracks) do
     # Add some randomization for variation
     random_patterns = %{
