@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Removed Phoenix framework header (logo, navigation, theme toggle)
+- Made BeatSync fullscreen with fixed positioning
+- Simplified app layout for cleaner, distraction-free interface
+- Optimized screen space usage with reduced padding
+
 ## [0.1.0] - 2025-01-14
 
 ### Added
