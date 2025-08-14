@@ -1,0 +1,173 @@
+<Layouts.app flash={@flash}>
+  <div class="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-violet-900 text-white">
+    <div class="container mx-auto px-4 py-8">
+      <div class="mb-8 text-center">
+        <h1 class="text-5xl font-bold mb-2 bg-clip-text text-transparent bg-gradient-to-r from-pink-500 to-violet-500">
+          BeatSync
+        </h1>
+        <p class="text-gray-300">Real-time Collaborative Music Sequencer</p>
+        <div class="mt-4 flex items-center justify-center gap-4 text-sm">
+          <span class="px-3 py-1 bg-white/10 rounded-full">
+            {@collaborators} {if @collaborators == 1, do: "User", else: "Users"} Online
+          </span>
+          <span class="px-3 py-1 bg-white/10 rounded-full">
+            Pattern: {@pattern.name}
+          </span>
+          <span class="px-3 py-1 bg-white/10 rounded-full">
+            Share ID: {@pattern.public_id}
+          </span>
+        </div>
+      </div>
+
+      <div class="bg-black/30 backdrop-blur-lg rounded-2xl p-6 mb-6">
+        <div class="flex items-center justify-between mb-6">
+          <div class="flex items-center gap-4">
+            <button
+              phx-click="toggle_play"
+              class={[
+                "px-6 py-3 rounded-lg font-semibold transition-all",
+                if(@playing,
+                  do: "bg-red-500 hover:bg-red-600",
+                  else: "bg-green-500 hover:bg-green-600"
+                )
+              ]}
+            >
+              {if @playing, do: "Stop", else: "Play"}
+            </button>
+            
+            <button
+              phx-click="toggle_mute"
+              class={[
+                "px-4 py-3 rounded-lg transition-colors",
+                if(@muted,
+                  do: "bg-orange-600 hover:bg-orange-700",
+                  else: "bg-gray-700 hover:bg-gray-600"
+                )
+              ]}
+            >
+              {if @muted, do: "🔇 Muted", else: "🔊 Sound"}
+            </button>
+
+            <button
+              phx-click="clear_pattern"
+              class="px-4 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+            >
+              Clear
+            </button>
+            
+            <button
+              phx-click="generate_mix"
+              class="px-4 py-3 bg-purple-600 hover:bg-purple-700 rounded-lg transition-colors"
+            >
+              🎲 Generate Mix
+            </button>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <label class="text-sm">
+              Tempo:
+              <input
+                type="range"
+                min="60"
+                max="200"
+                value={@tempo}
+                phx-change="change_tempo"
+                name="tempo"
+                class="ml-2 w-32"
+              />
+              <span class="ml-2 font-mono">{@tempo} BPM</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid-container" id="sequencer-grid" phx-hook="SequencerHook">
+          <div class="grid grid-cols-[100px_repeat(16,_1fr)] gap-0">
+            <div class="h-8"></div>
+            <%= for beat <- 0..15 do %>
+              <div class={[
+                "h-8 flex items-center justify-center text-xs font-mono",
+                if(rem(beat, 4) == 0, do: "text-white", else: "text-gray-500")
+              ]}>
+                {beat + 1}
+              </div>
+            <% end %>
+
+            <%= for track <- @tracks do %>
+              <div
+                class="h-12 px-3 flex items-center font-semibold rounded-l-lg"
+                style={"background-color: #{track.color}"}
+              >
+                {String.capitalize(track.instrument)}
+              </div>
+
+              <%= for beat <- 0..(@beats_per_bar - 1) do %>
+                <% note = Map.get(@notes_map, {track.id, beat}) %>
+                <% active = note && note.active %>
+
+                <button
+                  phx-click="toggle_note"
+                  phx-value-track={track.id}
+                  phx-value-beat={beat}
+                  data-track={track.id}
+                  data-beat={beat}
+                  data-instrument={track.instrument}
+                  class={[
+                    "h-12 border border-gray-700 transition-all duration-100 hover:scale-105",
+                    if(active, do: "active-note", else: "inactive-note"),
+                    if(@playing && @current_beat == beat, do: "playing-beat", else: ""),
+                    if(rem(beat, 4) == 0, do: "border-l-2 border-l-white/30", else: "")
+                  ]}
+                  style={
+                    if active,
+                      do: "background-color: #{track.color}",
+                      else: "background-color: rgba(255,255,255,0.05)"
+                  }
+                >
+                  <div class={[
+                    "w-full h-full flex items-center justify-center",
+                    if(active, do: "opacity-100", else: "opacity-0")
+                  ]}>
+                    <div class="w-2 h-2 bg-white rounded-full"></div>
+                  </div>
+                </button>
+              <% end %>
+            <% end %>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-center text-sm text-gray-400">
+        <p>Click on the grid to add/remove beats. Share the URL to collaborate in real-time!</p>
+        <p class="mt-2">
+          {if @playing, do: "🎵 Playing in sync with all users", else: "⏸ Stopped"} 
+          | {if @muted, do: "🔇 Your sound is muted", else: "🔊 Sound is on"}
+        </p>
+        <p class="mt-2">Built with Phoenix LiveView - Synchronized playback across all clients!</p>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .active-note {
+      animation: pulse 0.3s ease-out;
+    }
+
+    .playing-beat {
+      animation: flash 0.08s ease-out;
+      box-shadow: 0 0 30px rgba(255,255,255,0.8);
+      transform: scale(1.05);
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes flash {
+      0% { opacity: 1; }
+      50% { opacity: 0.7; }
+      100% { opacity: 1; }
+    }
+  </style>
+</Layouts.app>

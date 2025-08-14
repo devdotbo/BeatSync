@@ -18,6 +18,9 @@ defmodule CoolWeb.Router do
     pipe_through :browser
 
     get "/", PageController, :home
+
+    live "/sequencer", SequencerLive, :new
+    live "/sequencer/:id", SequencerLive, :show
   end
 
   # Other scopes may use custom stacks.
