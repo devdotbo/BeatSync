@@ -1,0 +1,76 @@
+# Changelog
+
+All notable changes to BeatSync will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2025-01-14
+
+### Added
+- Initial release of BeatSync - Real-time Collaborative Music Sequencer
+- Real-time collaboration using Phoenix PubSub
+- Synchronized playback across all connected clients
+- Individual mute controls per user
+- Web Audio API integration for browser-based sound synthesis
+- 6 instrument tracks: Kick, Snare, Hi-hat, Clap, Crash, Ride
+- Interactive 16-beat grid with visual feedback
+- Pattern generator for creating musical beats
+- Continuous looping without pauses
+- Shareable pattern URLs for collaboration
+- Tempo control (60-200 BPM)
+- TypeScript support for enhanced type safety
+- Responsive design with Tailwind CSS
+
+### Changed
+- BeatSync is now the default homepage (root path `/`)
+- Removed default Phoenix welcome page
+
+### Fixed
+- Fixed continuous noise issue when starting playback
+- Improved audio buffer management to prevent audio glitches
+
+### Technical Details
+- Built with Phoenix 1.8 and LiveView 1.1.0
+- Elixir-based backend with Ecto/PostgreSQL
+- TypeScript-enabled frontend with ESBuild
+- Tailwind CSS for styling
+- Bandit web server
+
+## Features Comparison
+
+Why BeatSync is "easy with Phoenix/Elixir and hard with something else":
+
+| Feature | Phoenix/Elixir Implementation | Traditional Stack Complexity |
+|---------|------------------------------|------------------------------|
+| Real-time Sync | Built-in PubSub, single line broadcast | Requires WebSocket server, state management, sync logic |
+| Collaborative State | Automatic via LiveView | Complex state reconciliation, conflict resolution |
+| Server-Rendered UI | LiveView handles everything | Separate API + frontend framework + state sync |
+| Latency Compensation | System.system_time synchronization | Custom time sync protocol implementation |
+| Concurrent Users | BEAM VM handles millions | Thread pool management, scaling concerns |
+| Pattern Persistence | Ecto + LiveView integration | Separate API layer, frontend data fetching |
+| Hot Code Reloading | Built into BEAM/Phoenix | Complex deployment strategies |
+
+## Development Setup
+
+```bash
+# Install dependencies
+mix setup
+
+# Start Phoenix server
+mix phx.server
+
+# Run tests
+mix test
+
+# Run pre-commit checks
+mix precommit
+```
+
+Visit [`localhost:4000`](http://localhost:4000) to start creating beats!
+
+## License
+
+This project is licensed under the MIT License.

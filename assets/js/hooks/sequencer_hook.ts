@@ -1,17 +1,33 @@
-const SequencerHook = {
-  mounted() {
+interface SynthParams {
+  freq: number;
+  decay: number;
+  type: OscillatorType;
+  gain: number;
+  noise?: boolean;
+}
+
+interface SequencerHook {
+  el: HTMLElement;
+  audioContext: AudioContext | null;
+  samples: Record<string, SynthParams>;
+  isLoaded: boolean;
+  handleEvent: (event: string, callback: (data: any) => void) => void;
+}
+
+const SequencerHook: any = {
+  mounted(this: SequencerHook) {
     this.audioContext = null;
     this.samples = {};
     this.isLoaded = false;
     
     this.initAudio();
     
-    this.handleEvent("play_beat", ({beat}) => {
+    this.handleEvent("play_beat", ({beat}: {beat: number}) => {
       this.playBeat(beat);
     });
     
-    this.handleEvent("note_changed", ({track, beat, active}) => {
-      const button = this.el.querySelector(`[data-track="${track}"][data-beat="${beat}"]`);
+    this.handleEvent("note_changed", ({track, beat, active}: {track: number, beat: number, active: boolean}) => {
+      const button = this.el.querySelector(`[data-track="${track}"][data-beat="${beat}"]`) as HTMLElement | null;
       if (button) {
         if (active) {
           button.classList.add("active-note");
@@ -22,10 +38,10 @@ const SequencerHook = {
     });
   },
   
-  async initAudio() {
-    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  async initAudio(this: SequencerHook): Promise<void> {
+    this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
     
-    const instruments = ['kick', 'snare', 'hihat', 'clap', 'crash', 'ride'];
+    const instruments: string[] = ['kick', 'snare', 'hihat', 'clap', 'crash', 'ride'];
     
     for (const instrument of instruments) {
       this.samples[instrument] = await this.createSynthSound(instrument);
@@ -34,13 +50,13 @@ const SequencerHook = {
     this.isLoaded = true;
   },
   
-  async createSynthSound(instrument) {
+  async createSynthSound(this: SequencerHook, instrument: string): Promise<SynthParams> {
     const params = this.getSynthParams(instrument);
     return params;
   },
   
-  getSynthParams(instrument) {
-    const params = {
+  getSynthParams(this: SequencerHook, instrument: string): SynthParams {
+    const params: Record<string, SynthParams> = {
       kick: { freq: 60, decay: 0.5, type: 'sine', gain: 0.9 },
       snare: { freq: 200, decay: 0.2, type: 'triangle', gain: 0.5, noise: true },
       hihat: { freq: 800, decay: 0.1, type: 'square', gain: 0.3, noise: true },
@@ -52,7 +68,7 @@ const SequencerHook = {
     return params[instrument] || params.kick;
   },
   
-  playBeat(beat) {
+  playBeat(this: SequencerHook, beat: number): void {
     if (!this.isLoaded || !this.audioContext) return;
     
     // Resume audio context if suspended (for browser autoplay policies)
@@ -60,17 +76,18 @@ const SequencerHook = {
       this.audioContext.resume();
     }
     
-    const buttons = this.el.querySelectorAll(`[data-beat="${beat}"]`);
+    const buttons = this.el.querySelectorAll<HTMLElement>(`[data-beat="${beat}"]`);
     
-    buttons.forEach(button => {
+    buttons.forEach((button: HTMLElement) => {
       // Check if button has active note based on data or class
-      const noteKey = `${button.dataset.track}-${button.dataset.beat}`;
       const isActive = button.classList.contains("active-note") || 
                       button.querySelector('.opacity-100');
       
       if (isActive) {
         const instrument = button.dataset.instrument;
-        this.playSynthSound(instrument);
+        if (instrument) {
+          this.playSynthSound(instrument);
+        }
         
         // Visual feedback
         button.classList.add("playing-beat");
@@ -81,9 +98,9 @@ const SequencerHook = {
     });
   },
   
-  playSynthSound(instrument) {
+  playSynthSound(this: SequencerHook, instrument: string): void {
     const params = this.samples[instrument];
-    if (!params) return;
+    if (!params || !this.audioContext) return;
     
     const now = this.audioContext.currentTime;
     
@@ -105,6 +122,9 @@ const SequencerHook = {
       noiseGain.gain.exponentialRampToValueAtTime(0.01, now + params.decay * 0.5);
       noiseNode.connect(noiseGain);
       noiseGain.connect(this.audioContext.destination);
+      
+      // Stop the noise after decay to prevent continuous playback
+      noiseNode.stop(now + params.decay);
     }
     
     gainNode.connect(this.audioContext.destination);
@@ -113,8 +133,10 @@ const SequencerHook = {
     oscillator.stop(now + params.decay);
   },
   
-  createNoise() {
-    const bufferSize = 2 * this.audioContext.sampleRate;
+  createNoise(this: SequencerHook): AudioBufferSourceNode {
+    if (!this.audioContext) throw new Error("Audio context not initialized");
+    
+    const bufferSize = this.audioContext.sampleRate * 0.5; // Reduced buffer size
     const noiseBuffer = this.audioContext.createBuffer(1, bufferSize, this.audioContext.sampleRate);
     const output = noiseBuffer.getChannelData(0);
     
@@ -124,13 +146,13 @@ const SequencerHook = {
     
     const whiteNoise = this.audioContext.createBufferSource();
     whiteNoise.buffer = noiseBuffer;
-    whiteNoise.loop = true;
+    whiteNoise.loop = false; // Don't loop the noise
     whiteNoise.start(0);
     
     return whiteNoise;
   },
   
-  destroyed() {
+  destroyed(this: SequencerHook): void {
     if (this.audioContext) {
       this.audioContext.close();
     }

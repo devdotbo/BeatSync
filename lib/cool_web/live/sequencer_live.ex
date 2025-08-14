@@ -51,7 +51,7 @@ defmodule CoolWeb.SequencerLive do
 
     create_default_tracks(pattern)
 
-    {:ok, push_navigate(socket, to: ~p"/sequencer/#{pattern.public_id}")}
+    {:ok, push_navigate(socket, to: ~p"/#{pattern.public_id}")}
   end
 
   @impl true
