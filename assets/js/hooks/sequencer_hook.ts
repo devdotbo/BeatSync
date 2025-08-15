@@ -9,21 +9,32 @@ interface SynthParams {
 interface SequencerHook {
   el: HTMLElement;
   audioContext: AudioContext | null;
+  masterGain: GainNode | null;
   samples: Record<string, SynthParams>;
   isLoaded: boolean;
+  volume: number;
   handleEvent: (event: string, callback: (data: any) => void) => void;
 }
 
 const SequencerHook: any = {
   mounted(this: SequencerHook) {
     this.audioContext = null;
+    this.masterGain = null;
     this.samples = {};
     this.isLoaded = false;
+    this.volume = 50; // Default volume
     
     this.initAudio();
     
-    this.handleEvent("play_beat", ({beat}: {beat: number}) => {
+    this.handleEvent("play_beat", ({beat, volume}: {beat: number, volume?: number}) => {
+      if (volume !== undefined) {
+        this.setVolume(volume);
+      }
       this.playBeat(beat);
+    });
+    
+    this.handleEvent("volume_changed", ({volume}: {volume: number}) => {
+      this.setVolume(volume);
     });
     
     this.handleEvent("note_changed", ({track, beat, active}: {track: number, beat: number, active: boolean}) => {
@@ -41,6 +52,11 @@ const SequencerHook: any = {
   async initAudio(this: SequencerHook): Promise<void> {
     this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
     
+    // Create master gain node for volume control
+    this.masterGain = this.audioContext.createGain();
+    this.masterGain.gain.value = this.volume / 100;
+    this.masterGain.connect(this.audioContext.destination);
+    
     const instruments: string[] = ['kick', 'snare', 'hihat', 'clap', 'crash', 'ride'];
     
     for (const instrument of instruments) {
@@ -48,6 +64,13 @@ const SequencerHook: any = {
     }
     
     this.isLoaded = true;
+  },
+  
+  setVolume(this: SequencerHook, volume: number): void {
+    this.volume = volume;
+    if (this.masterGain) {
+      this.masterGain.gain.value = volume / 100;
+    }
   },
   
   async createSynthSound(this: SequencerHook, instrument: string): Promise<SynthParams> {
@@ -100,7 +123,7 @@ const SequencerHook: any = {
   
   playSynthSound(this: SequencerHook, instrument: string): void {
     const params = this.samples[instrument];
-    if (!params || !this.audioContext) return;
+    if (!params || !this.audioContext || !this.masterGain) return;
     
     const now = this.audioContext.currentTime;
     
@@ -114,29 +137,25 @@ const SequencerHook: any = {
     gainNode.gain.exponentialRampToValueAtTime(0.01, now + params.decay);
     
     oscillator.connect(gainNode);
+    gainNode.connect(this.masterGain); // Connect to master gain instead of destination
     
     if (params.noise) {
-      const noiseNode = this.createNoise();
+      const noiseNode = this.createNoise(now + params.decay * 0.5); // Pass stop time
       const noiseGain = this.audioContext.createGain();
       noiseGain.gain.setValueAtTime(params.gain * 0.5, now);
       noiseGain.gain.exponentialRampToValueAtTime(0.01, now + params.decay * 0.5);
       noiseNode.connect(noiseGain);
-      noiseGain.connect(this.audioContext.destination);
-      
-      // Stop the noise after decay to prevent continuous playback
-      noiseNode.stop(now + params.decay);
+      noiseGain.connect(this.masterGain); // Connect to master gain
     }
-    
-    gainNode.connect(this.audioContext.destination);
     
     oscillator.start(now);
     oscillator.stop(now + params.decay);
   },
   
-  createNoise(this: SequencerHook): AudioBufferSourceNode {
+  createNoise(this: SequencerHook, stopTime: number): AudioBufferSourceNode {
     if (!this.audioContext) throw new Error("Audio context not initialized");
     
-    const bufferSize = this.audioContext.sampleRate * 0.5; // Reduced buffer size
+    const bufferSize = this.audioContext.sampleRate * 0.1; // Short buffer for percussive noise
     const noiseBuffer = this.audioContext.createBuffer(1, bufferSize, this.audioContext.sampleRate);
     const output = noiseBuffer.getChannelData(0);
     
@@ -146,8 +165,9 @@ const SequencerHook: any = {
     
     const whiteNoise = this.audioContext.createBufferSource();
     whiteNoise.buffer = noiseBuffer;
-    whiteNoise.loop = false; // Don't loop the noise
+    whiteNoise.loop = true; // Loop for the duration
     whiteNoise.start(0);
+    whiteNoise.stop(stopTime); // Schedule stop time
     
     return whiteNoise;
   },

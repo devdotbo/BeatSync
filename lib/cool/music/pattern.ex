@@ -2,6 +2,7 @@ defmodule Cool.Music.Pattern do
   use Ecto.Schema
   import Ecto.Changeset
 
+  @derive {LiveVue.Encoder, only: [:id, :name, :tempo, :bars, :public_id]}
   schema "patterns" do
     field :name, :string
     field :tempo, :integer, default: 120

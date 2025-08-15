@@ -47,6 +47,8 @@ This is a Phoenix v1.8 web application using:
 - **Ecto** with PostgreSQL for database operations
 - **Tailwind CSS** for styling
 - **ESBuild** for JavaScript bundling
+- **TypeScript** for type-safe JavaScript hooks
+- **Web Audio API** for browser-based sound synthesis
 - **Req** library for HTTP requests (preferred over httpoison/tesla)
 - **Bandit** as the web server
 
@@ -130,3 +132,26 @@ assign(socket, form: to_form(changeset))
 - Use Req library for HTTP requests (already included)
 - Add DOM IDs to key elements for testing
 - Focus on testing outcomes, not implementation details
+
+## BeatSync Application
+
+### Overview
+BeatSync is a real-time collaborative music sequencer built with Phoenix LiveView. It allows multiple users to create and edit beat patterns together in real-time.
+
+### Key Features
+- 6-track drum sequencer (kick, snare, hihat, clap, crash, ride)
+- Real-time collaboration via Phoenix PubSub
+- Web Audio API synthesis for sound generation
+- Pattern generation with musical presets
+- Volume and tempo controls
+- Shareable pattern URLs
+
+### Known Issues
+- Vue components (`BeatVisualizer`, `CircularBeatIndicator`) are temporarily disabled
+- The `live_vue` package needs to be installed to enable Vue integration
+
+### Recent Fixes (2025-08-15)
+- Fixed `generate_mix` to create persistent Note records in database
+- Added master volume control with gain node
+- Fixed noise generation scheduling to prevent continuous playback
+- Removed broken Vue imports to fix JavaScript errors

@@ -19,6 +19,7 @@
         </div>
       </div>
 
+      <%!-- Vue components temporarily disabled until live_vue is installed
       <div class="mb-6">
         <.vue
           v-component="BeatVisualizer"
@@ -39,6 +40,7 @@
           active-beats={get_active_beats(@notes_map)}
         />
       </div>
+      --%>
 
       <div class="bg-black/30 backdrop-blur-lg rounded-2xl p-6 mb-6">
         <div class="flex items-center justify-between mb-6">
@@ -55,7 +57,7 @@
             >
               {if @playing, do: "Stop", else: "Play"}
             </button>
-            
+
             <button
               phx-click="toggle_mute"
               class={[
@@ -75,7 +77,7 @@
             >
               Clear
             </button>
-            
+
             <button
               phx-click="generate_mix"
               class="px-4 py-3 bg-purple-600 hover:bg-purple-700 rounded-lg transition-colors"
@@ -97,6 +99,20 @@
                 class="ml-2 w-32"
               />
               <span class="ml-2 font-mono">{@tempo} BPM</span>
+            </label>
+            
+            <label class="text-sm">
+              Volume:
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={@volume}
+                phx-change="change_volume"
+                name="volume"
+                class="ml-2 w-32"
+              />
+              <span class="ml-2 font-mono">{@volume}%</span>
             </label>
           </div>
         </div>
@@ -160,10 +176,13 @@
       <div class="text-center text-sm text-gray-400">
         <p>Click on the grid to add/remove beats. Share the URL to collaborate in real-time!</p>
         <p class="mt-2">
-          {if @playing, do: "🎵 Playing in sync with all users", else: "⏸ Stopped"} 
-          | {if @muted, do: "🔇 Your sound is muted", else: "🔊 Sound is on"}
+          {if @playing, do: "🎵 Playing in sync with all users", else: "⏸ Stopped"} | {if @muted,
+            do: "🔇 Your sound is muted",
+            else: "🔊 Sound is on"}
         </p>
-        <p class="mt-2">Built with Phoenix LiveView - Synchronized playback across all clients!</p>
+        <p class="mt-2">
+          Built with Phoenix LiveView - Synchronized playback across all clients!
+        </p>
       </div>
     </div>
   </div>

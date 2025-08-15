@@ -24,7 +24,7 @@ defmodule CoolWeb.SequencerLive do
 
     notes = load_notes(pattern)
     notes_map = build_notes_map(notes)
-    
+
     {:ok,
      socket
      |> assign(:pattern, pattern)
@@ -37,6 +37,7 @@ defmodule CoolWeb.SequencerLive do
      |> assign(:collaborators, 1)
      |> assign(:notes_map, notes_map)
      |> assign(:muted, false)
+     |> assign(:volume, 50)
      |> assign(:sync_time, System.system_time(:millisecond))}
   end
 
@@ -93,13 +94,13 @@ defmodule CoolWeb.SequencerLive do
   def handle_event("toggle_play", _params, socket) do
     playing = !socket.assigns.playing
     sync_time = System.system_time(:millisecond)
-    
-    socket = 
+
+    socket =
       socket
       |> assign(:playing, playing)
       |> assign(:sync_time, sync_time)
       |> assign(:current_beat, 0)
-    
+
     broadcast_play_state(socket.assigns.pattern.id, playing, sync_time)
     {:noreply, socket}
   end
@@ -113,22 +114,24 @@ defmodule CoolWeb.SequencerLive do
   def handle_event("generate_mix", _params, socket) do
     pattern = socket.assigns.pattern
     tracks = socket.assigns.tracks
-    
+
     # Generate a good-sounding beat pattern
-    new_notes_map = generate_beat_pattern(tracks)
-    
+    generated_beats = generate_beat_pattern(tracks)
+
     # Clear existing notes in database
     Music.clear_pattern_notes(pattern)
-    
-    # Save new notes to database
-    Enum.each(new_notes_map, fn {{track_id, beat}, _note_data} ->
-      Music.create_note(%{
-        track_id: track_id,
-        beat: beat,
-        active: true
-      })
-    end)
-    
+
+    # Create actual note records and build new notes map
+    new_notes_map = 
+      Enum.reduce(generated_beats, %{}, fn {{track_id, beat}, _note_data}, acc ->
+        {:ok, note} = Music.create_note(%{
+          track_id: track_id,
+          beat: beat,
+          active: true
+        })
+        Map.put(acc, {track_id, beat}, note)
+      end)
+
     socket = assign(socket, :notes_map, new_notes_map)
     broadcast_mix_generated(pattern.id, new_notes_map)
     {:noreply, socket}
@@ -143,6 +146,14 @@ defmodule CoolWeb.SequencerLive do
     socket = assign(socket, :pattern, updated_pattern) |> assign(:tempo, tempo)
     broadcast_tempo_change(pattern.id, tempo)
     {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("change_volume", %{"volume" => volume}, socket) do
+    volume = String.to_integer(volume)
+    socket = assign(socket, :volume, volume)
+    # Push volume change to client
+    {:noreply, push_event(socket, "volume_changed", %{volume: volume})}
   end
 
   @impl true
@@ -165,22 +176,23 @@ defmodule CoolWeb.SequencerLive do
       elapsed = current_time - sync_time
       total_beats = socket.assigns.bars * @beats_per_bar
       current_beat = rem(div(elapsed, ms_per_beat), total_beats)
-      
+
       # Only trigger play event when beat changes
       prev_beat = socket.assigns.current_beat
       socket = assign(socket, :current_beat, current_beat)
-      
-      socket = if current_beat != prev_beat do
-        # Only play sound if not muted and beat has changed
-        if !socket.assigns.muted do
-          push_event(socket, "play_beat", %{beat: current_beat})
+
+      socket =
+        if current_beat != prev_beat do
+          # Only play sound if not muted and beat has changed
+          if !socket.assigns.muted do
+            push_event(socket, "play_beat", %{beat: current_beat, volume: socket.assigns.volume})
+          else
+            socket
+          end
         else
           socket
         end
-      else
-        socket
-      end
-      
+
       # Schedule next tick - check more frequently for smooth updates
       Process.send_after(self(), :tick, 20)
       {:noreply, socket}
@@ -193,7 +205,7 @@ defmodule CoolWeb.SequencerLive do
   @impl true
   def handle_info({:note_changed, action, note}, socket) do
     key = {note.track_id, note.beat}
-    
+
     socket =
       case action do
         :created -> update(socket, :notes_map, &Map.put(&1, key, note))
@@ -211,11 +223,12 @@ defmodule CoolWeb.SequencerLive do
 
   @impl true
   def handle_info({:play_state_changed, playing, sync_time}, socket) do
-    socket = 
+    socket =
       socket
       |> assign(:playing, playing)
       |> assign(:sync_time, sync_time)
       |> assign(:current_beat, 0)
+
     {:noreply, socket}
   end
 
@@ -272,7 +285,11 @@ defmodule CoolWeb.SequencerLive do
   end
 
   defp broadcast_play_state(pattern_id, playing, sync_time) do
-    PubSub.broadcast(Cool.PubSub, "pattern:#{pattern_id}", {:play_state_changed, playing, sync_time})
+    PubSub.broadcast(
+      Cool.PubSub,
+      "pattern:#{pattern_id}",
+      {:play_state_changed, playing, sync_time}
+    )
   end
 
   defp broadcast_mix_generated(pattern_id, notes_map) do
@@ -307,49 +324,73 @@ defmodule CoolWeb.SequencerLive do
     |> Enum.filter(fn {_key, note} -> note && note.active end)
     |> Enum.map(fn {{_track_id, beat}, _note} -> beat end)
     |> Enum.uniq()
-    |> MapSet.new()
   end
 
   defp generate_beat_pattern(tracks) do
     # Add some randomization for variation
     random_patterns = %{
-      "kick" => Enum.random([
-        [0, 4, 8, 12],  # Four on the floor
-        [0, 3, 8, 11],  # Syncopated
-        [0, 2, 8, 10]   # Double kick
-      ]),
-      "snare" => Enum.random([
-        [4, 12],  # Standard backbeat
-        [4, 7, 12],  # Extra snare
-        [4, 11, 12, 15]  # Fill
-      ]),
-      "hihat" => Enum.random([
-        [0, 2, 4, 6, 8, 10, 12, 14],  # 8th notes
-        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],  # 16th notes
-        [2, 6, 10, 14],  # Off-beat
-        [0, 3, 4, 7, 8, 11, 12, 15]  # Syncopated
-      ]),
-      "clap" => Enum.random([
-        [4, 12],  # With snare
-        [],  # No clap
-        [7, 15]  # Off-beat
-      ]),
-      "crash" => Enum.random([
-        [0],  # Downbeat only
-        [],  # No crash
-        [0, 8]  # Every 8 beats
-      ]),
-      "ride" => Enum.random([
-        [],  # No ride
-        [1, 3, 5, 7, 9, 11, 13, 15],  # Off-beats
-        [0, 4, 8, 12]  # Quarter notes
-      ])
+      "kick" =>
+        Enum.random([
+          # Four on the floor
+          [0, 4, 8, 12],
+          # Syncopated
+          [0, 3, 8, 11],
+          # Double kick
+          [0, 2, 8, 10]
+        ]),
+      "snare" =>
+        Enum.random([
+          # Standard backbeat
+          [4, 12],
+          # Extra snare
+          [4, 7, 12],
+          # Fill
+          [4, 11, 12, 15]
+        ]),
+      "hihat" =>
+        Enum.random([
+          # 8th notes
+          [0, 2, 4, 6, 8, 10, 12, 14],
+          # 16th notes
+          [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+          # Off-beat
+          [2, 6, 10, 14],
+          # Syncopated
+          [0, 3, 4, 7, 8, 11, 12, 15]
+        ]),
+      "clap" =>
+        Enum.random([
+          # With snare
+          [4, 12],
+          # No clap
+          [],
+          # Off-beat
+          [7, 15]
+        ]),
+      "crash" =>
+        Enum.random([
+          # Downbeat only
+          [0],
+          # No crash
+          [],
+          # Every 8 beats
+          [0, 8]
+        ]),
+      "ride" =>
+        Enum.random([
+          # No ride
+          [],
+          # Off-beats
+          [1, 3, 5, 7, 9, 11, 13, 15],
+          # Quarter notes
+          [0, 4, 8, 12]
+        ])
     }
-    
+
     # Build the notes map
     Enum.reduce(tracks, %{}, fn track, acc ->
       beats = Map.get(random_patterns, track.instrument, [])
-      
+
       Enum.reduce(beats, acc, fn beat, inner_acc ->
         Map.put(inner_acc, {track.id, beat}, %{
           track_id: track.id,

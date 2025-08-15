@@ -26,8 +26,8 @@ config :cool, CoolWeb.Endpoint,
   secret_key_base: "znK1FWTwjKodKX3EY8poUWXL0gQNtbSPGge178EfcOx+Hyncw6IW++oQivGFXkJD",
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:cool, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:cool, ~w(--watch)]},
-    vite: {NodeJS, :run, ["cd assets && npm run dev", [env: [{"NODE_ENV", "development"}]]]}
+    tailwind: {Tailwind, :install_and_run, [:cool, ~w(--watch)]}
+    # vite: {Elixir.System, :cmd, ["npm", ["run", "dev"], [cd: "assets", env: [{"NODE_ENV", "development"}]]]}
   ]
 
 # ## SSL Support
