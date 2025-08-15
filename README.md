@@ -56,6 +56,17 @@ Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
 - `assets/js/hooks/sequencer_hook.ts` - Audio synthesis and playback
 - `lib/cool/music.ex` - Music context for database operations
 
+## Changelog
+
+### 2025-08-15
+- Fixed continuous playback flow - eliminated pause between cycles
+- Improved beat timing calculation using floating-point arithmetic
+- Changed default pattern to 1 bar (16 beats) for seamless looping
+- Fixed Generate Mix to create persistent Note records in database
+- Added master volume control (0-100%)
+- Fixed noise generation scheduling to prevent continuous playback
+- Removed broken Vue imports to fix JavaScript errors
+
 ## Known Issues
 
 - Vue components are temporarily disabled pending `live_vue` package installation

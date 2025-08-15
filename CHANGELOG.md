@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2025-08-15
+
+### Added
+- Master volume control (0-100%) with Web Audio API gain node
+- Floating-point arithmetic for precise beat calculation
+
+### Fixed
+- Continuous playback flow - eliminated pause between cycles
+  - Changed default pattern to 1 bar (16 beats) for seamless looping
+  - Improved tick scheduling to align with actual beat timing
+- Generate Mix functionality now creates persistent Note records in database
+- Noise generation scheduling to prevent continuous playback
+- Removed broken Vue imports that caused JavaScript errors
+
+### Known Issues
+- Vue components (`BeatVisualizer`, `CircularBeatIndicator`) temporarily disabled
+- `live_vue` package needs to be installed for Vue integration
+
+## [0.1.1] - 2025-01-14
+
 ### Added
 - LiveVue integration for Vue.js components within Phoenix LiveView
 - Animated beat visualizer component with particle effects and waveform display

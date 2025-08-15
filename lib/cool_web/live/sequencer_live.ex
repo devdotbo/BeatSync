@@ -47,7 +47,7 @@ defmodule CoolWeb.SequencerLive do
       Music.create_pattern(%{
         name: "New Beat",
         tempo: 120,
-        bars: 2
+        bars: 1
       })
 
     create_default_tracks(pattern)
@@ -172,10 +172,13 @@ defmodule CoolWeb.SequencerLive do
       # Calculate beat based on sync_time for all clients
       sync_time = socket.assigns.sync_time
       current_time = System.system_time(:millisecond)
-      ms_per_beat = round(60_000 / (socket.assigns.tempo * 4))
+      ms_per_beat = 60_000 / (socket.assigns.tempo * 4)
       elapsed = current_time - sync_time
       total_beats = socket.assigns.bars * @beats_per_bar
-      current_beat = rem(div(elapsed, ms_per_beat), total_beats)
+      
+      # Use floating point for more accurate beat calculation
+      beat_float = elapsed / ms_per_beat
+      current_beat = rem(trunc(beat_float), total_beats)
 
       # Only trigger play event when beat changes
       prev_beat = socket.assigns.current_beat
@@ -193,8 +196,12 @@ defmodule CoolWeb.SequencerLive do
           socket
         end
 
-      # Schedule next tick - check more frequently for smooth updates
-      Process.send_after(self(), :tick, 20)
+      # Calculate precise time until next beat for smoother playback
+      next_beat_time = (trunc(beat_float) + 1) * ms_per_beat
+      time_until_next = max(5, round(next_beat_time - elapsed))
+      
+      # Schedule next tick just before the next beat
+      Process.send_after(self(), :tick, min(time_until_next, 20))
       {:noreply, socket}
     else
       Process.send_after(self(), :tick, 100)
